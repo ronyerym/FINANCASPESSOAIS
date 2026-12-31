@@ -1,0 +1,12 @@
+{
+  "name": "controle-financeiro-2027",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-config.mjs",
+    "start": "npx --yes serve .",
+    "test": "node --test tests/*.test.mjs",
+    "test:db": "sh tests/run-database-tests.sh"
+  }
+}
