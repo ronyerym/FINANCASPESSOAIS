@@ -30,6 +30,10 @@ Depois de criar a sua conta, você pode desligar novos cadastros em **Authentica
 - Totais anuais contam apenas o que foi digitado, sem somar transferências de novo.
 - Janeiro começa sem saldo anterior. Se tiver sobra de 2026, lance em **Extra**.
 
+## Checklist de lançamentos
+Cada despesa digitada tem um checkbox de “concluído” (coluna `completed`). Ele não altera nenhum cálculo. As transferências automáticas não têm checkbox; um lançamento duplicado nasce pendente.
+Quem já tinha o banco instalado deve executar de novo `database/instalar-no-supabase.sql` (não apaga dados).
+
 ## Sincronização
 Salvamento automático, atualização em tempo real (com consulta a cada 30 s como reserva) e fila de pendências quando a internet cai. A fila funciona com o app já aberto; **abrir** o app exige internet.
 Se dois aparelhos editarem a mesma despesa, o app pergunta qual versão manter. Nas receitas e nos percentuais, vale a última gravação.

@@ -1,4 +1,5 @@
--- Instalação completa: cole tudo no SQL Editor do Supabase e clique em Run.
+-- Instalação completa (também atualiza uma instalação anterior, sem apagar dados).
+-- Cole tudo no SQL Editor do Supabase e clique em Run.
 -- Todas as tabelas deste sistema começam com cf_ para não mexer em nada que já exista.
 
 -- Controle Financeiro 2027 — estrutura do banco (Supabase / PostgreSQL)
@@ -59,6 +60,9 @@ create table if not exists public.cf_expenses (
   check (not is_carryover or (category = 'outros' and source_month_id is not null))
 );
 
+-- Checklist de acompanhamento (não entra em nenhum cálculo). Também atualiza instalações antigas.
+alter table public.cf_expenses add column if not exists completed boolean not null default false;
+
 -- Garante no máximo UM lançamento de saldo negativo por mês de destino.
 create unique index if not exists cf_expenses_one_carryover on public.cf_expenses (financial_month_id) where is_carryover;
 create index if not exists cf_expenses_user_month on public.cf_expenses (user_id, financial_month_id);
@@ -71,7 +75,10 @@ end $$;
 
 create or replace function public.cf_bump_version() returns trigger language plpgsql as $$
 begin
-  new.version := old.version + 1;
+  -- marcar/desmarcar "concluído" não cria conflito com uma edição feita em outro aparelho
+  if (to_jsonb(new) - 'completed' - 'updated_at') is distinct from (to_jsonb(old) - 'completed' - 'updated_at') then
+    new.version := old.version + 1;
+  end if;
   new.updated_at := now();
   return new;
 end $$;
@@ -219,8 +226,8 @@ grant select on public.cf_profiles, public.cf_financial_settings, public.cf_fina
 grant update (fixed_and_family_percentage, investment_percentage, other_percentage, leisure_percentage)
   on public.cf_financial_settings to authenticated;
 grant update (salary, dividends, extra) on public.cf_financial_months to authenticated;
-grant insert (id, user_id, financial_month_id, category, description, amount) on public.cf_expenses to authenticated;
-grant update (category, description, amount, deleted_at) on public.cf_expenses to authenticated;
+grant insert (id, user_id, financial_month_id, category, description, amount, completed) on public.cf_expenses to authenticated;
+grant update (category, description, amount, deleted_at, completed) on public.cf_expenses to authenticated;
 
 drop policy if exists own_select on public.cf_profiles;
 create policy own_select on public.cf_profiles for select to authenticated using (id = auth.uid());

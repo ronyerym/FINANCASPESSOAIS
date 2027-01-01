@@ -56,6 +56,9 @@ create table if not exists public.cf_expenses (
   check (not is_carryover or (category = 'outros' and source_month_id is not null))
 );
 
+-- Checklist de acompanhamento (não entra em nenhum cálculo). Também atualiza instalações antigas.
+alter table public.cf_expenses add column if not exists completed boolean not null default false;
+
 -- Garante no máximo UM lançamento de saldo negativo por mês de destino.
 create unique index if not exists cf_expenses_one_carryover on public.cf_expenses (financial_month_id) where is_carryover;
 create index if not exists cf_expenses_user_month on public.cf_expenses (user_id, financial_month_id);
@@ -68,7 +71,10 @@ end $$;
 
 create or replace function public.cf_bump_version() returns trigger language plpgsql as $$
 begin
-  new.version := old.version + 1;
+  -- marcar/desmarcar "concluído" não cria conflito com uma edição feita em outro aparelho
+  if (to_jsonb(new) - 'completed' - 'updated_at') is distinct from (to_jsonb(old) - 'completed' - 'updated_at') then
+    new.version := old.version + 1;
+  end if;
   new.updated_at := now();
   return new;
 end $$;

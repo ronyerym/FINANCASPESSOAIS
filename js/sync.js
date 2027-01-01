@@ -107,7 +107,7 @@ export function view() {
   }));
   const expenses = new Map(server.expenses.map(e => [e.id, {
     id: e.id, monthId: e.financial_month_id, category: e.category, description: e.description,
-    amount: toCents(e.amount), isCarryover: e.is_carryover, version: e.version, createdAt: e.created_at,
+    amount: toCents(e.amount), completed: Boolean(e.completed), isCarryover: e.is_carryover, version: e.version, createdAt: e.created_at,
   }]));
   const s = server.settings;
   let settings = s ? {
@@ -124,7 +124,10 @@ export function view() {
     } else if (op.type === 'insert') {
       const r = op.row;
       expenses.set(r.id, { id: r.id, monthId: r.financial_month_id, category: r.category, description: r.description,
-        amount: toCents(r.amount), createdAt: op.createdAt, pending: true });
+        amount: toCents(r.amount), completed: Boolean(r.completed), createdAt: op.createdAt, pending: true });
+    } else if (op.type === 'check') {
+      const e = expenses.get(op.id);
+      if (e) e.completed = op.completed;
     } else if (op.type === 'update') {
       const e = expenses.get(op.id);
       if (!e) continue;
@@ -173,6 +176,14 @@ function updateRow(id, patch) {
 export const editExpense = (id, { description, amount, category }) =>
   updateRow(id, { description, amount: toDecimal(amount), category });
 export const deleteExpense = id => updateRow(id, { deleted_at: new Date().toISOString() });
+/** Marca/desmarca "concluído": grava só essa coluna, sem mexer em valores. */
+export function setCompleted(id, completed) {
+  const waiting = queue.find(o => !o.sending && ((o.type === 'insert' && o.row.id === id) || (o.type === 'check' && o.id === id)));
+  if (!waiting) return push({ type: 'check', id, completed });
+  if (waiting.type === 'insert') waiting.row.completed = completed;
+  else waiting.completed = completed;
+  persist(); emit(); refresh();
+}
 export const saveSettings = value => push({ type: 'settings', value });
 
 async function send(op) {
@@ -180,6 +191,7 @@ async function send(op) {
     // id gerado no aparelho + "ignorar duplicados": reenviar nunca cria um segundo lançamento
     return db.from('cf_expenses').upsert(op.row, { onConflict: 'id', ignoreDuplicates: true });
   }
+  if (op.type === 'check') return db.from('cf_expenses').update({ completed: op.completed }).eq('id', op.id);
   if (op.type === 'income') return db.from('cf_financial_months').update(op.patch).eq('id', op.id);
   if (op.type === 'settings') {
     const v = op.value;
@@ -236,6 +248,7 @@ function applyLocally(op) {
   if (op.type === 'insert' && !server.expenses.some(e => e.id === op.row.id)) {
     server.expenses.push({ ...op.row, version: 1, is_carryover: false, created_at: op.createdAt });
   }
+  if (op.type === 'check') Object.assign(server.expenses.find(e => e.id === op.id) || {}, { completed: op.completed });
   if (op.type === 'update') {
     if (op.patch.deleted_at) server.expenses = server.expenses.filter(e => e.id !== op.id);
     else Object.assign(server.expenses.find(e => e.id === op.id) || {}, op.patch);

@@ -48,6 +48,13 @@ do $$ begin
   begin perform public.cf_recompute_year(auth.uid(),2027); raise exception 'FALHOU'; exception when insufficient_privilege then raise notice 'ok - função interna bloqueada'; end;
 end $$;
 
+-- checklist "concluído"
+select pg_temp.eq((select completed from cf_expenses where id='11111111-1111-1111-1111-111111111111'), false, 'concluído começa desmarcado');
+select sum(carryover_balance) as antes from cf_financial_months \gset
+update cf_expenses set completed=true where id='11111111-1111-1111-1111-111111111111';
+select pg_temp.eq((select row(completed, version, amount)::text from cf_expenses where id='11111111-1111-1111-1111-111111111111'), '(t,1,10.00)', 'marcar grava sem mudar valor nem versão');
+select pg_temp.eq((select sum(carryover_balance) from cf_financial_months), :'antes'::numeric, 'marcar não altera saldos');
+
 -- isolamento entre usuários
 select id as a_month from cf_financial_months where month=1 \gset
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b"}';

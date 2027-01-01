@@ -10,6 +10,6 @@
 @media (max-width:420px){
   .income-grid{grid-template-columns:minmax(0,1fr)}
   li{flex-wrap:wrap}
-  .category li>.desc{flex-basis:60%}
+  .category li>.desc{flex-basis:45%}
   .row-actions{margin-left:auto}
 }

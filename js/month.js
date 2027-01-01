@@ -39,6 +39,11 @@ export function buildMonth(root, month) {
     input.addEventListener('change', () => save(input));
   });
 
+  root.onchange = e => {
+    const box = e.target.closest('[data-check]');
+    if (box) sync.setCompleted(box.dataset.check, box.checked);
+  };
+
   root.onclick = async e => {
     const btn = e.target.closest('[data-action]');
     if (!btn || !current) return;
@@ -62,7 +67,8 @@ export function buildMonth(root, month) {
   };
 }
 
-const row = (e, max) => `<li class="${e.isCarryover ? 'auto' : ''}">
+const row = (e, max) => `<li class="${e.isCarryover ? 'auto' : e.completed ? 'done' : ''}">
+  ${e.isCarryover ? '' : `<label class="check"><input type="checkbox" data-check="${e.id}" ${e.completed ? 'checked' : ''} aria-label="Concluído: ${esc(e.description)}"></label>`}
   <div class="desc"><span>${esc(e.description)}</span>
     ${e.isCarryover ? '<em class="tag">transferência automática</em>' : ''}${e.amount === max ? '<em class="tag big">maior gasto</em>' : ''}${e.pending ? '<em class="tag">a enviar</em>' : ''}</div>
   <strong>${fmt(e.amount)}</strong>
@@ -101,6 +107,7 @@ export function updateMonth(root, m) {
     <div><span>Receitas ${fmt(m.income)}</span><span>Despesas ${fmt(m.spent)}</span></div>`;
 
   const max = Math.max(0, ...m.items.filter(e => !e.isCarryover).map(e => e.amount));
+  const focused = document.activeElement?.dataset?.check;  // mantém o foco do teclado no checkbox
   $('#expenses', root).innerHTML = CATEGORIES.map(c => {
     const items = m.items.filter(e => e.category === c.key);
     const catMax = items.length > 1 ? Math.max(...items.filter(e => !e.isCarryover).map(e => e.amount), 0) : -1;
@@ -110,6 +117,8 @@ export function updateMonth(root, m) {
       ${items.length ? `<ul>${items.map(e => row(e, catMax)).join('')}</ul>` : '<p class="hint">Nenhum lançamento.</p>'}
       <button class="btn add" data-action="add" data-category="${c.key}">+ Adicionar despesa</button></article>`;
   }).join('') + `<div class="card total neg"><span>Total geral de despesas</span><strong>${fmt(m.spent)}</strong></div>`;
+
+  if (focused) $(`[data-check="${focused}"]`, root)?.focus({ preventScroll: true });
 
   const b = m.budget;
   $('#distribution', root).innerHTML = `<h2>Análise de distribuição orçamentária</h2>

@@ -13,8 +13,8 @@ grant select on public.cf_profiles, public.cf_financial_settings, public.cf_fina
 grant update (fixed_and_family_percentage, investment_percentage, other_percentage, leisure_percentage)
   on public.cf_financial_settings to authenticated;
 grant update (salary, dividends, extra) on public.cf_financial_months to authenticated;
-grant insert (id, user_id, financial_month_id, category, description, amount) on public.cf_expenses to authenticated;
-grant update (category, description, amount, deleted_at) on public.cf_expenses to authenticated;
+grant insert (id, user_id, financial_month_id, category, description, amount, completed) on public.cf_expenses to authenticated;
+grant update (category, description, amount, deleted_at, completed) on public.cf_expenses to authenticated;
 
 drop policy if exists own_select on public.cf_profiles;
 create policy own_select on public.cf_profiles for select to authenticated using (id = auth.uid());
